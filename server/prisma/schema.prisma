@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PENYEWA
+  PENYEDIA
+  ADMIN
+}
+
+enum BookingStatus {
+  MENUNGGU_PEMBAYARAN
+  MENUNGGU_KONFIRMASI
+  AKAN_DATANG
+  SEDANG_DISEWA
+  MENUNGGU_PENGEMBALIAN
+  SELESAI
+  DIBATALKAN
+}
+
+enum RequestStatus {
+  REQUEST_DIBUAT
+  MENCARI_PENYEDIA
+  PENAWARAN_MASUK
+  MENUNGGU_KONFIRMASI
+  SELESAI
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  phone     String?
+  location  String?
+  bio       String?
+  role      Role     @default(PENYEWA)
+  verified  Boolean  @default(false)
+  rating    Float    @default(0)
+  createdAt DateTime @default(now())
+
+  products      Product[]         @relation("ProviderProducts")
+  bookings      Booking[]
+  wishlists     Wishlist[]
+  reviews       Review[]
+  requests      ClothingRequest[]
+  offers        RequestOffer[]
+  messagesSent  Message[]
+  convosAsUser     Conversation[] @relation("UserConversations")
+  convosAsProvider Conversation[] @relation("ProviderConversations")
+}
+
+model Product {
+  id           String   @id @default(uuid())
+  name         String
+  images       String[]
+  category     String
+  model        String?
+  character    String?
+  theme        String?
+  sizes        String[]
+  color        String?
+  condition    String   @default("Excellent")
+  location     String
+  pricePerDay  Int
+  packagePrice Int?
+  deposit      Int
+  description  String?
+  terms        String?
+  rating       Float    @default(0)
+  reviewCount  Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  providerId String
+  provider   User   @relation("ProviderProducts", fields: [providerId], references: [id])
+
+  bookings  Booking[]
+  wishlists Wishlist[]
+  reviews   Review[]
+
+  @@index([category])
+  @@index([location])
+}
+
+model Booking {
+  id              String        @id @default(uuid())
+  productId       String
+  product         Product       @relation(fields: [productId], references: [id])
+  userId          String
+  user            User          @relation(fields: [userId], references: [id])
+  size            String?
+  rentDate        DateTime
+  returnDate      DateTime
+  rentalPrice     Int
+  deposit         Int
+  serviceFee      Int
+  total           Int
+  status          BookingStatus @default(MENUNGGU_PEMBAYARAN)
+  midtransOrderId String?       @unique
+  createdAt       DateTime      @default(now())
+
+  review Review?
+}
+
+model Wishlist {
+  id        String  @id @default(uuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id])
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@unique([userId, productId])
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  bookingId String?  @unique
+  booking   Booking? @relation(fields: [bookingId], references: [id])
+  rating    Int
+  text      String?
+  photo     String?
+  createdAt DateTime @default(now())
+}
+
+model ClothingRequest {
+  id             String        @id @default(uuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id])
+  name           String
+  model          String?
+  character      String?
+  theme          String?
+  size           String?
+  color          String?
+  location       String
+  neededDate     DateTime
+  budget         Int
+  description    String?
+  referenceImage String?
+  status         RequestStatus @default(MENCARI_PENYEDIA)
+  createdAt      DateTime      @default(now())
+
+  offers RequestOffer[]
+}
+
+model RequestOffer {
+  id         String          @id @default(uuid())
+  requestId  String
+  request    ClothingRequest @relation(fields: [requestId], references: [id])
+  providerId String
+  provider   User            @relation(fields: [providerId], references: [id])
+  price      Int
+  message    String?
+  createdAt  DateTime        @default(now())
+}
+
+model Conversation {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation("UserConversations", fields: [userId], references: [id])
+  providerId String
+  provider   User     @relation("ProviderConversations", fields: [providerId], references: [id])
+  productId  String?
+  createdAt  DateTime @default(now())
+
+  messages Message[]
+
+  @@unique([userId, providerId, productId])
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id])
+  text           String
+  createdAt      DateTime     @default(now())
+}
